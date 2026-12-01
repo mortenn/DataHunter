@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Security;
 using System.Threading;
 using System.Threading.Tasks;
@@ -563,7 +564,7 @@ namespace DataHunter.ViewModel
 					cancellationToken.ThrowIfCancellationRequested();
 					try
 					{
-						total += new FileInfo(file).Length;
+						total += GetFileDiskUsage(file);
 					}
 					catch (FileNotFoundException) { }
 					catch (UnauthorizedAccessException) { }
@@ -594,6 +595,54 @@ namespace DataHunter.ViewModel
 				return 0;
 			}
 		}
+
+		private static long GetFileDiskUsage(string file)
+		{
+			try
+			{
+				const FileAttributes placeholderAttributes = (FileAttributes)0x1000 | (FileAttributes)0x400000;
+				var attributes = File.GetAttributes(file);
+				if ((attributes & placeholderAttributes) != 0)
+					return 0;
+
+				uint sizeHigh;
+				var sizeLow = GetCompressedFileSize(file, out sizeHigh);
+				if (sizeLow != unchecked((uint)-1) || sizeHigh != unchecked((uint)-1))
+				{
+					var allocatedSize = ((long)sizeHigh << 32) | sizeLow;
+					if (allocatedSize >= 0)
+						return allocatedSize;
+				}
+			}
+			catch (FileNotFoundException) { }
+			catch (UnauthorizedAccessException) { }
+			catch (IOException) { }
+			catch (SecurityException) { }
+
+			try
+			{
+				return new FileInfo(file).Length;
+			}
+			catch (FileNotFoundException)
+			{
+				return 0;
+			}
+			catch (UnauthorizedAccessException)
+			{
+				return 0;
+			}
+			catch (IOException)
+			{
+				return 0;
+			}
+			catch (SecurityException)
+			{
+				return 0;
+			}
+		}
+
+		[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+		private static extern uint GetCompressedFileSize(string lpFileName, out uint lpFileSizeHigh);
 
 		private static string Normalize(string fullName)
 		{

@@ -35,6 +35,20 @@ public class ScanAndFormattingTests
 	}
 
 	[Fact]
+	public async Task ScanAsyncExcludesOfflineFiles()
+	{
+		using var temp = new TempDirectory();
+		var file = Path.Combine(temp.Path, "online-only.bin");
+		File.WriteAllBytes(file, new byte[256]);
+		File.SetAttributes(file, File.GetAttributes(file) | FileAttributes.Offline);
+
+		var cache = new FolderScanCache();
+		var result = await cache.ScanAsync(temp.Path);
+
+		Assert.Equal(0, result);
+	}
+
+	[Fact]
 	public void FolderPathReturnsIndependentLists()
 	{
 		using var temp = new TempDirectory();
